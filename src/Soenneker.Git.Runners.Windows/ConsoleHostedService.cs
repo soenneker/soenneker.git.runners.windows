@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -17,6 +16,22 @@ namespace Soenneker.Git.Runners.Windows;
 /// </summary>
 public sealed class ConsoleHostedService : IHostedService
 {
+    private static readonly string[] _unnecessaryBinFiles =
+    [
+        "Avalonia.Base.dll",
+        "Avalonia.Controls.dll",
+        "Avalonia.Win32.dll",
+        "Avalonia.Themes.Fluent.dll",
+        "Avalonia.Dialogs.dll",
+        "Avalonia.DesignerSupport.dll",
+        "libSkiaSharp.dll",
+        "SkiaSharp.dll",
+        "libHarfBuzzSharp.dll",
+        "HarfBuzzSharp.dll",
+        "System.Text.Json.dll",
+        "System.CommandLine.dll"
+    ];
+
     private readonly ILogger<ConsoleHostedService> _logger;
 
     private readonly IHostApplicationLifetime _appLifetime;
@@ -53,23 +68,7 @@ public sealed class ConsoleHostedService : IHostedService
                 {
                     string extractionDir = await _fileOperationsUtil.Process(cancellationToken);
 
-                    var unnecessaryBinFiles = new List<string>
-                        {
-                            "Avalonia.Base.dll",
-                            "Avalonia.Controls.dll",
-                            "Avalonia.Win32.dll",
-                            "Avalonia.Themes.Fluent.dll",
-                            "Avalonia.Dialogs.dll",
-                            "Avalonia.DesignerSupport.dll",
-                            "libSkiaSharp.dll",
-                            "SkiaSharp.dll",
-                            "libHarfBuzzSharp.dll",
-                            "HarfBuzzSharp.dll",
-                            "System.Text.Json.dll",
-                            "System.CommandLine.dll"
-                        };
-
-                    foreach (string file in unnecessaryBinFiles)
+                    foreach (string file in _unnecessaryBinFiles)
                     {
                         string filePath = Path.Combine(extractionDir, "bin", file);
 
