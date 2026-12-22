@@ -2,13 +2,15 @@ using Soenneker.Compression.SevenZip.Abstract;
 using Soenneker.Git.Runners.Windows.Utils.Abstract;
 using Soenneker.GitHub.Repositories.Releases.Abstract;
 using Soenneker.Utils.Directory.Abstract;
+using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Soenneker.Git.Runners.Windows.Utils;
 
-public sealed class FileOperationsUtil : IFileOperationsUtil
+public sealed partial class FileOperationsUtil : IFileOperationsUtil
 {
     public string? Version { get; private set; }
 
@@ -39,7 +41,19 @@ public sealed class FileOperationsUtil : IFileOperationsUtil
         if (string.IsNullOrWhiteSpace(extractionDirectory))
             throw new InvalidDataException("The Git for Windows asset did not produce an extraction directory.");
 
-        Version = System.Text.RegularExpressions.Regex.Match(Path.GetFileName(asset), @"\d+\.\d+\.\d+(?:\.\d+)?").Value;
+        Version = ReadVersion(asset);
         return extractionDirectory;
     }
+
+    private static string ReadVersion(string asset)
+    {
+        ReadOnlySpan<char> name = Path.GetFileName(asset.AsSpan());
+        foreach (ValueMatch match in VersionPattern().EnumerateMatches(name))
+            return name.Slice(match.Index, match.Length).ToString();
+
+        return string.Empty;
+    }
+
+    [GeneratedRegex(@"\d+\.\d+\.\d+(?:\.\d+)?")]
+    private static partial Regex VersionPattern();
 }

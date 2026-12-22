@@ -58,47 +58,55 @@ public sealed class ConsoleHostedService : IHostedService
     /// <returns>A task that completes after the console hosted service has started.</returns>
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
-        _appLifetime.ApplicationStarted.Register(() =>
+        _appLifetime.ApplicationStarted.Register(static state =>
         {
-            Task.Run(async () =>
-            {
-                _logger.LogInformation("Running console hosted service ...");
-
-                try
-                {
-                    string extractionDir = await _fileOperationsUtil.Process(cancellationToken);
-
-                    foreach (string file in _unnecessaryBinFiles)
-                    {
-                        string filePath = Path.Combine(extractionDir, "bin", file);
-
-                        await _fileUtil.TryDeleteIfExists(filePath, cancellationToken: cancellationToken);
-                    }
-
-                    await _runnersManager.PushIfChangesNeededForDirectory(Path.Combine("win-x64", "git"), extractionDir, Constants.Library,
-                        $"https://github.com/soenneker/{Constants.Library}", false, cancellationToken, _fileOperationsUtil.Version);
-
-                    _logger.LogInformation("Complete!");
-
-                    _exitCode = 0;
-                }
-                catch (Exception e)
-                {
-                    if (Debugger.IsAttached)
-                        Debugger.Break();
-
-                    _logger.LogError(e, "Unhandled exception");
-                    _exitCode = 1;
-                }
-                finally
-                {
-                    // Stop the application once the work is done
-                    _appLifetime.StopApplication();
-                }
-            }, cancellationToken);
-        });
+            var (service, token) = ((ConsoleHostedService, CancellationToken))state!;
+            _ = service.RunAsync(token);
+        }, (this, cancellationToken));
 
         return Task.CompletedTask;
+    }
+
+    private async Task RunAsync(CancellationToken cancellationToken)
+    {
+        // Yield off the host's startup callback without wrapping the asynchronous work in Task.Run.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        _logger.LogInformation("Running console hosted service ...");
+
+        try
+        {
+            string extractionDir = await _fileOperationsUtil.Process(cancellationToken);
+
+            foreach (string file in _unnecessaryBinFiles)
+            {
+                string filePath = Path.Combine(extractionDir, "bin", file);
+
+                await _fileUtil.TryDeleteIfExists(filePath, cancellationToken: cancellationToken);
+            }
+
+            await _runnersManager.PushIfChangesNeededForDirectory(Path.Combine("win-x64", "git"), extractionDir, Constants.Library,
+                $"https://github.com/soenneker/{Constants.Library}", false, cancellationToken, _fileOperationsUtil.Version);
+
+            _logger.LogInformation("Complete!");
+
+            _exitCode = 0;
+        }
+        catch (Exception e)
+        {
+            if (Debugger.IsAttached)
+                Debugger.Break();
+
+            _logger.LogError(e, "Unhandled exception");
+            _exitCode = 1;
+        }
+        finally
+        {
+            // Stop the application once the work is done
+            _appLifetime.StopApplication();
+        }
     }
 
     /// <summary>
